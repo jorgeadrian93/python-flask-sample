@@ -1,0 +1,87 @@
+apiVersion: tekton.dev/v1beta1
+kind: Pipeline
+metadata:
+  name: flask-app-build-pipeline
+  annotations:
+    description: "Pipeline to build and push Flask application Docker image"
+spec:
+  params:
+    - name: git-url
+      type: string
+      description: Git repository URL
+      default: "https://github.com/jorgeadrian93/python-flask-sample.git"
+    - name: git-revision
+      type: string
+      description: Git revision to checkout
+      default: "main"
+    - name: image-name
+      type: string
+      description: Docker image name
+      default: "demo-python-app"
+    - name: image-tag
+      type: string
+      description: Docker image tag
+      default: "latest"
+    - name: registry
+      type: string
+      description: Container registry URL
+      default: "us.icr.io/dashboard-snapshot"
+  
+  workspaces:
+    - name: shared-workspace
+      description: Workspace for sharing data between tasks
+    - name: dockerconfig
+      description: Docker registry credentials
+  
+  tasks:
+    - name: fetch-repository
+      params:
+        - name: URL
+          value: $(params.git-url)
+        - name: SUBDIRECTORY
+          value: ''
+        - name: DELETE_EXISTING
+          value: 'true'
+        - name: REVISION
+          value: $(params.git-revision)
+      taskRef:
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: git-clone
+          - name: namespace
+            value: openshift-pipelines
+        resolver: cluster
+      workspaces:
+        - name: output
+          workspace: shared-workspace
+    
+    - name: build-and-push-image
+      params:
+        - name: DOCKERFILE
+          value: Dockerfile
+        - name: IMAGE
+          value: $(params.registry)/$(params.image-name):$(params.image-tag)
+        - name: TLSVERIFY
+          value: 'false'
+        - name: STORAGE_DRIVER
+          value: 'vfs'
+      runAfter:
+        - fetch-repository
+      taskRef:
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: buildah-1-20-0
+          - name: namespace
+            value: openshift-pipelines
+        resolver: cluster
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+        - name: dockerconfig
+          workspace: dockerconfig
+
+# Made with Bob

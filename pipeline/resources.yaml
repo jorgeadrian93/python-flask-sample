@@ -1,0 +1,74 @@
+---
+# PersistentVolumeClaim for workspace storage
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: flask-app-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+  # Uncomment and modify if you need a specific storage class
+  # storageClassName: standard
+
+---
+# ServiceAccount for pipeline execution
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: tekton-build-sa
+secrets:
+  - name: docker-credentials
+
+---
+# Role with permissions for building and pushing images
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: tekton-build-role
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get"]
+
+---
+# RoleBinding to associate ServiceAccount with Role
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tekton-build-rolebinding
+subjects:
+  - kind: ServiceAccount
+    name: tekton-build-sa
+roleRef:
+  kind: Role
+  name: tekton-build-role
+  apiGroup: rbac.authorization.k8s.io
+
+---
+# Secret template for Docker registry credentials
+# You need to create this secret with your actual credentials
+# Example command to create the secret:
+# kubectl create secret docker-registry docker-credentials \
+#   --docker-server=docker.io \
+#   --docker-username=your-username \
+#   --docker-password=your-password \
+#   --docker-email=your-email@example.com
+apiVersion: v1
+kind: Secret
+metadata:
+  name: docker-credentials
+  annotations:
+    tekton.dev/docker-0: https://index.docker.io/v1/
+type: kubernetes.io/dockerconfigjson
+data:
+  # This is a placeholder. Replace with actual base64-encoded Docker config
+  # Or use the kubectl command above to create the secret properly
+  .dockerconfigjson: e30K
+
+# Made with Bob

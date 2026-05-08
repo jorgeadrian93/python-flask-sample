@@ -1,0 +1,58 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: build-flask-app
+  annotations:
+    description: "Build and push Flask application Docker image using Kaniko"
+spec:
+  params:
+    - name: image-name
+      type: string
+      description: Name of the Docker image
+    - name: image-tag
+      type: string
+      description: Tag for the Docker image
+      default: "latest"
+    - name: registry
+      type: string
+      description: Container registry URL
+      default: "docker.io/your-username"
+    - name: dockerfile
+      type: string
+      description: Path to the Dockerfile
+      default: "./Dockerfile"
+    - name: context
+      type: string
+      description: Build context directory
+      default: "."
+  
+  workspaces:
+    - name: source
+      description: Workspace containing the source code
+    - name: dockerconfig
+      description: Docker registry credentials
+      mountPath: /kaniko/.docker
+  
+  steps:
+    - name: build-and-push
+      image: gcr.io/kaniko-project/executor:latest
+      env:
+        - name: DOCKER_CONFIG
+          value: /kaniko/.docker
+      command:
+        - /kaniko/executor
+      args:
+        - --dockerfile=$(params.dockerfile)
+        - --context=$(workspaces.source.path)/$(params.context)
+        - --destination=$(params.registry)/$(params.image-name):$(params.image-tag)
+        - --destination=$(params.registry)/$(params.image-name):latest
+        - --cache=true
+        - --cache-ttl=24h
+        - --compressed-caching=false
+        - --snapshot-mode=redo
+        - --log-format=text
+        - --verbosity=info
+      securityContext:
+        runAsUser: 0
+
+# Made with Bob

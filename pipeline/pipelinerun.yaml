@@ -1,0 +1,35 @@
+apiVersion: tekton.dev/v1beta1
+kind: PipelineRun
+metadata:
+  generateName: flask-app-build-run-
+  annotations:
+    description: "Example PipelineRun to build Flask application"
+spec:
+  pipelineRef:
+    name: flask-app-build-pipeline
+  
+  params:
+    - name: git-url
+      value: "https://github.com/jorgeadrian93/python-flask-sample.git"
+    - name: git-revision
+      value: "main"
+    - name: image-name
+      value: "demo-python-app"
+    - name: image-tag
+      value: "v1.0.0"
+    - name: registry
+      value: "us.icr.io/dashboard-snapshot"
+  
+  workspaces:
+    - name: shared-workspace
+      persistentVolumeClaim:
+        claimName: flask-app-pvc
+    - name: dockerconfig
+      secret:
+        secretName: iccr-push
+  
+  serviceAccountName: ewm-snapshot-sa
+  
+  timeout: "1h"
+
+# Made with Bob
